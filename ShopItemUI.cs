@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.UI;
-using System.Collections;
 
 public class ShopItemUI : MonoBehaviour
 {
@@ -25,7 +24,7 @@ public class ShopItemUI : MonoBehaviour
             itemDescriptionText.text = item.description;
 
         if (itemPriceText != null)
-            itemPriceText.text = "___CODE_BLOCK_5___quot; + item.price.ToString();
+            itemPriceText.text = "$" + item.price;
 
         if (buyButton != null)
             buyButton.onClick.AddListener(BuyItem);

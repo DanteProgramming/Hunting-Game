@@ -20,6 +20,9 @@ public class ClickManager : MonoBehaviour
     [Tooltip("What bullets can hit (and what the crosshair aim-check sees).")]
     [SerializeField] private LayerMask bulletHitMask = ~0;
 
+    [Tooltip("Animals within this distance hear the gunshot and react.")]
+    [SerializeField] private float gunshotNoiseRadius = 60f;
+
     [Header("Effects")]
     [Tooltip("Drag your particle effect here. Works with a prefab from the Project window (spawned each shot) OR an object that's already on the gun in the scene (replayed each shot).")]
     [SerializeField] private GameObject muzzleFlashEffect;
@@ -123,7 +126,7 @@ public class ClickManager : MonoBehaviour
         if (isReloading && Time.time >= reloadEndTime)
             FinishReload();
 
-        if (Cursor.lockState == CursorLockMode.Locked && Input.GetKeyDown(reloadKey))
+        if (Cursor.lockState == CursorLockMode.Locked && !GameManager.PlayerInputBlocked && Input.GetKeyDown(reloadKey))
             StartReload();
     }
 
@@ -278,6 +281,7 @@ public class ClickManager : MonoBehaviour
 
         currentAmmo--;
         PlayGunshot();
+        AnimalAI.MakeNoise(aimOrigin.position, gunshotNoiseRadius);
 
         // Everything under this root (player, camera, gun) is ignored by aiming and bullet hits
         Transform shooterRoot = aimOrigin.root;

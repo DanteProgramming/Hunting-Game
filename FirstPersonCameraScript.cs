@@ -220,6 +220,7 @@ namespace FirstPersonCamera
             // Skip when the cursor is unlocked so menus don't yank the camera around
             if (ignoreInputWhenCursorUnlocked && Cursor.lockState != CursorLockMode.Locked)
                 return;
+            if (GameManager.PlayerInputBlocked) return; // dialogue / shop / game over
 
             // Mouse axes are already per-frame deltas; do NOT multiply by Time.deltaTime,
             // otherwise sensitivity becomes frame-rate dependent.
@@ -313,6 +314,7 @@ namespace FirstPersonCamera
         {
             if (gun == null) return;
             if (Cursor.lockState != CursorLockMode.Locked) return; // ignore clicks while a menu/cursor is free
+            if (GameManager.PlayerInputBlocked) return;            // dialogue / shop / game over
 
             // ==================================================================
             //  >>>>>>>>>>>>>>>>>>>>  LEFT-CLICK CHECK  <<<<<<<<<<<<<<<<<<<<
