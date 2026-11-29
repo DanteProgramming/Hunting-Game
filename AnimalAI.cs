@@ -43,7 +43,7 @@ public class AnimalAI : MonoBehaviour
     private float nextAttackTime;
     private float calmUntil;      // Defensive animals ignore you until this time after watching you
     private bool warnedNoNavMesh;
-
+    internal SpawnManager SpawnManager;
     private static readonly List<AnimalAI> allAnimals = new List<AnimalAI>();
     private static readonly float[] FleeAngles = { 0f, 40f, -40f, 80f, -80f, 140f, -140f };
 

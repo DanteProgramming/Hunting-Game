@@ -1,109 +1,117 @@
 using System;
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
+// The game clock. It only keeps time; SkyManager reads it and makes the sky follow.
+// Put ONE of these on an object in the Core scene.
 public class TimeManager : MonoBehaviour
 {
-    [SerializeField] private Texture2D skyboxNight;
-    [SerializeField] private Texture2D skyboxSunrise;
-    [SerializeField] private Texture2D skyboxDay;
-    [SerializeField] private Texture2D skyboxSunset;
+    [Header("Passage of Time")]
+    [Tooltip("How many REAL minutes one full in-game day lasts. 24 = one real second per game minute. 6 = a new day every 6 real minutes. Can be changed while playing.")]
+    [SerializeField, Min(0.1f)] private float dayLengthInRealMinutes = 24f;
+    [Tooltip("Freezes the clock (the sky freezes with it).")]
+    [SerializeField] private bool paused = false;
 
-    [SerializeField] private Gradient graddientNightToSunrise;
-    [SerializeField] private Gradient graddientSunriseToDay;
-    [SerializeField] private Gradient graddientDayToSunset;
-    [SerializeField] private Gradient graddientSunsetToNight;
+    [Header("Start Time")]
+    [SerializeField, Range(0, 23)] private int startHour = 5;
+    [SerializeField, Range(0, 59)] private int startMinute = 0;
 
-    [SerializeField] private Light globalLight;
+    [Header("Night (for other scripts: animals, spawners...)")]
+    [Tooltip("IsNight is true from this hour...")]
+    [SerializeField, Range(0f, 24f)] private float nightStartsAt = 20.5f;
+    [Tooltip("...until this hour.")]
+    [SerializeField, Range(0f, 24f)] private float nightEndsAt = 5.5f;
 
     private int minutes;
-
-    public int Minutes
-    { get { return minutes; } set { minutes = value; OnMinutesChange(value); } }
-
-    private int hours = 5;
-
-    public int Hours
-    { get { return hours; } set { hours = value; OnHoursChange(value); } }
-
+    private int hours;
     private int days;
-
-    public int Days
-    { get { return days; } set { days = value; } }
-
     private float tempSecond;
 
-    public void Update()
+    // ------------------------------------------------------------------
+    // Events: other scripts can react to time passing, e.g.  timeManager.HourChanged += MyMethod;
+    // ------------------------------------------------------------------
+    public event Action<int> HourChanged;   // gives the new hour (0-23)
+    public event Action<int> DayChanged;    // gives the new day number (starts at 0)
+
+    public int Minutes => minutes;
+    public int Hours => hours;
+    public int Days => days;
+
+    // Real seconds that one in-game minute takes (a day is 1440 game minutes)
+    public float SecondsPerGameMinute => dayLengthInRealMinutes * 60f / 1440f;
+
+    // The time as a smooth number of hours, e.g. 13.5 = 1:30 pm (includes the seconds in between)
+    public float HourFloat => (hours * 60f + minutes + tempSecond / SecondsPerGameMinute) / 60f;
+
+    // 0 = midnight, 0.25 = 6:00, 0.5 = noon, 0.75 = 18:00
+    public float TimeOfDay01 => HourFloat / 24f;
+
+    public bool IsNight
     {
+        get
+        {
+            float h = HourFloat;
+            return nightStartsAt > nightEndsAt
+                ? (h >= nightStartsAt || h < nightEndsAt)   // night wraps past midnight
+                : (h >= nightStartsAt && h < nightEndsAt);
+        }
+    }
+
+    public float DayLengthInRealMinutes
+    {
+        get { return dayLengthInRealMinutes; }
+        set { dayLengthInRealMinutes = Mathf.Max(0.1f, value); }
+    }
+
+    public bool Paused
+    {
+        get { return paused; }
+        set { paused = value; }
+    }
+
+    // ------------------------------------------------------------------
+    private void Awake()
+    {
+        hours = startHour;
+        minutes = startMinute;
+    }
+
+    private void Update()
+    {
+        if (paused) return;
+
         tempSecond += Time.deltaTime;
 
-        if (tempSecond >= 1)
+        // A while loop (not an if) so very fast days can pass several minutes in one frame
+        float step = SecondsPerGameMinute;
+        while (tempSecond >= step)
         {
-            Minutes += 1;
-            tempSecond = 0;
+            tempSecond -= step;
+            AdvanceMinute();
         }
     }
 
-    private void OnMinutesChange(int value)
+    private void AdvanceMinute()
     {
-        globalLight.transform.Rotate(Vector3.up, (1f / (1440f / 4f)) * 360f, Space.World);
-        if (value >= 60)
+        minutes++;
+        if (minutes < 60) return;
+
+        minutes = 0;
+        hours++;
+        if (hours >= 24)
         {
-            Hours++;
-            minutes = 0;
+            hours = 0;
+            days++;
+            DayChanged?.Invoke(days);
         }
-        if (Hours >= 24)
-        {
-            Hours = 0;
-            Days++;
-        }
+        HourChanged?.Invoke(hours);
     }
 
-    private void OnHoursChange(int value)
+    // Jump to a time, e.g. for a "sleep until morning" feature: timeManager.SetTime(6, 0);
+    public void SetTime(int hour, int minute = 0)
     {
-        if (value == 6)
-        {
-            StartCoroutine(LerpSkybox(skyboxNight, skyboxSunrise, 10f));
-            StartCoroutine(LerpLight(graddientNightToSunrise, 10f));
-        }
-        else if (value == 8)
-        {
-            StartCoroutine(LerpSkybox(skyboxSunrise, skyboxDay, 10f));
-            StartCoroutine(LerpLight(graddientSunriseToDay, 10f));
-        }
-        else if (value == 18)
-        {
-            StartCoroutine(LerpSkybox(skyboxDay, skyboxSunset, 10f));
-            StartCoroutine(LerpLight(graddientDayToSunset, 10f));
-        }
-        else if (value == 22)
-        {
-            StartCoroutine(LerpSkybox(skyboxSunset, skyboxNight, 10f));
-            StartCoroutine(LerpLight(graddientSunsetToNight, 10f));
-        }
-    }
-
-    private IEnumerator LerpSkybox(Texture2D a, Texture2D b, float time)
-    {
-        RenderSettings.skybox.SetTexture("_Texture1", a);
-        RenderSettings.skybox.SetTexture("_Texture2", b);
-        RenderSettings.skybox.SetFloat("_Blend", 0);
-        for (float i = 0; i < time; i += Time.deltaTime)
-        {
-            RenderSettings.skybox.SetFloat("_Blend", i / time);
-            yield return null;
-        }
-        RenderSettings.skybox.SetTexture("_Texture1", b);
-    }
-
-    private IEnumerator LerpLight(Gradient lightGradient, float time)
-    {
-        for (float i = 0; i < time; i += Time.deltaTime)
-        {
-            globalLight.color = lightGradient.Evaluate(i / time);
-            RenderSettings.fogColor = globalLight.color;
-            yield return null;
-        }
+        hours = Mathf.Clamp(hour, 0, 23);
+        minutes = Mathf.Clamp(minute, 0, 59);
+        tempSecond = 0f;
+        HourChanged?.Invoke(hours);
     }
 }

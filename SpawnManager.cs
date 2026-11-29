@@ -1,3 +1,4 @@
+
 using UnityEngine;
 using System.Collections.Generic;
 
@@ -13,6 +14,10 @@ public class SpawnManager : MonoBehaviour
     [Header("Player Reference")]
     public Transform playerTransform;
 
+    [Header("Seagull References")]
+    public GameObject centerPoint;
+    public GameObject waterPlane;
+
     [Header("Spawn Timing")]
     public float spawnInterval = 5f;
     public bool autoSpawn = true;
@@ -26,6 +31,7 @@ public class SpawnManager : MonoBehaviour
         {
             // Try to find player automatically
             GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
+
             if (playerObj != null)
                 playerTransform = playerObj.transform;
         }
@@ -53,14 +59,29 @@ public class SpawnManager : MonoBehaviour
 
         Vector3 spawnPosition = GetRandomSpawnPosition();
 
-        GameObject newAnimal = Instantiate(animalPrefab, spawnPosition, Quaternion.identity);
+        GameObject newAnimal = Instantiate(
+            animalPrefab,
+            spawnPosition,
+            Quaternion.identity
+        );
+
+        // Assign SeagullBehavior references
+        // Assign SeagullBehavior references
+        SeagullBehavior seagull = newAnimal.GetComponent<SeagullBehavior>();
+
+        if (seagull != null)
+        {
+            seagull.Initialize(centerPoint, waterPlane);
+        }
+
         spawnedAnimals.Add(newAnimal);
 
-        // Optionally set a reference to this manager in the animal
+        // Assign SpawnManager reference to AnimalAI
         AnimalAI animalAI = newAnimal.GetComponent<AnimalAI>();
+
         if (animalAI != null)
         {
-            animalAI.spawnManager = this;
+            animalAI.SpawnManager = this;
         }
     }
 
@@ -70,14 +91,18 @@ public class SpawnManager : MonoBehaviour
 
         // Create a random direction from player
         Vector3 randomDirection = Random.insideUnitSphere;
-        randomDirection.y = 0; // Keep on ground plane
+        randomDirection.y = 0;
         randomDirection.Normalize();
 
         // Set distance outside player's view
-        float spawnDistance = Random.Range(minSpawnDistanceFromPlayer, maxSpawnDistanceFromPlayer);
+        float spawnDistance = Random.Range(
+            minSpawnDistanceFromPlayer,
+            maxSpawnDistanceFromPlayer
+        );
+
         Vector3 spawnPosition = playerPos + randomDirection * spawnDistance;
 
-        // Add some randomness to position for more natural distribution
+        // Add some randomness to position
         spawnPosition += Random.insideUnitSphere * spawnRadius;
 
         return spawnPosition;

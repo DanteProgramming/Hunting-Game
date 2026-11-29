@@ -1,11 +1,12 @@
 using UnityEngine;
 using UnityEngine.Events;
 
-// Put this on each merchant. When the player walks within range, a bouncing "E" appears above
-// the merchant's head. Pressing E inside the range fires the "On Interact" event, where you hook up
-// your dialogue (drag your dialogue object in and pick its start method).
 public class MerchantNPC : MonoBehaviour
 {
+    [Header("References")]
+    [Tooltip("Drag your Player GameObject here. If left empty, it will search for the 'Player' tag.")]
+    [SerializeField] private Transform player;
+
     [Header("Interaction")]
     [Tooltip("How close the player must be (in units) to see the prompt and talk.")]
     [SerializeField] private float interactRange = 3f;
@@ -39,7 +40,6 @@ public class MerchantNPC : MonoBehaviour
     [Tooltip("ON = the shop opens after the dialogue finishes. OFF = the dialogue ends the interaction and the shop doesn't open.")]
     [SerializeField] private bool openShopAfterDialogue = true;
 
-    private PlayerController.PlayerController player;
     private Vector3 promptBaseLocalPos;
     private bool waitingForDialogue;
     private int endFrame = -1;
@@ -68,13 +68,14 @@ public class MerchantNPC : MonoBehaviour
     {
         if (player == null)
         {
-            player = FindFirstObjectByType<PlayerController.PlayerController>();
-            if (player == null) return;
+            GameObject playerObj = GameObject.FindWithTag("Player");
+            if (playerObj != null) player = playerObj.transform;
+            else return;
         }
 
         // Distance on the ground plane, so height differences don't matter
         Vector3 a = transform.position;
-        Vector3 b = player.transform.position;
+        Vector3 b = player.position;
         a.y = 0f;
         b.y = 0f;
         bool inRange = Vector3.Distance(a, b) <= interactRange;
@@ -83,12 +84,11 @@ public class MerchantNPC : MonoBehaviour
         if (!inRange && playerInRange)
         {
             onPlayerExitRange.Invoke();
-            isInteracting = false; // walking away ends the conversation
+            isInteracting = false;
             waitingForDialogue = false;
         }
         playerInRange = inRange;
 
-        // (endFrame check: the E that closes a dialogue must not instantly start it again)
         if (playerInRange && !isInteracting && Time.frameCount != endFrame
             && !DialogueBox.IsAnyPlaying && !ShopManager.IsOpen && Input.GetKeyDown(interactKey))
             Interact();
@@ -96,7 +96,6 @@ public class MerchantNPC : MonoBehaviour
         UpdateCustomPrompt();
     }
 
-    // Starts the conversation. Called automatically on key press, or call it from other scripts.
     public void Interact()
     {
         if (isInteracting) return;
@@ -114,7 +113,6 @@ public class MerchantNPC : MonoBehaviour
         }
     }
 
-    // Call this when your dialogue/shop closes so the prompt comes back and E works again.
     public void EndInteraction()
     {
         isInteracting = false;
@@ -122,10 +120,9 @@ public class MerchantNPC : MonoBehaviour
         endFrame = Time.frameCount;
     }
 
-    // Called by the DialogueBox when its last line is done
     private void OnDialogueFinished()
     {
-        if (!waitingForDialogue) return; // not our conversation
+        if (!waitingForDialogue) return;
         waitingForDialogue = false;
 
         if (shop != null && openShopAfterDialogue) shop.OpenShop(this);
@@ -140,13 +137,9 @@ public class MerchantNPC : MonoBehaviour
 
     private float BounceOffset()
     {
-        // Smooth 0 -> bounceHeight -> 0 loop
         return (Mathf.Sin(Time.time * bounceSpeed) * 0.5f + 0.5f) * bounceHeight;
     }
 
-    // ------------------------------------------------------------------
-    // Your own prompt object (optional)
-    // ------------------------------------------------------------------
     private void UpdateCustomPrompt()
     {
         if (promptObject == null) return;
@@ -158,15 +151,11 @@ public class MerchantNPC : MonoBehaviour
         Transform t = promptObject.transform;
         t.localPosition = promptBaseLocalPos + Vector3.up * BounceOffset();
 
-        // Always face the player's camera
         Camera cam = Camera.main;
         if (cam != null)
             t.rotation = Quaternion.LookRotation(t.position - cam.transform.position);
     }
 
-    // ------------------------------------------------------------------
-    // Built-in prompt: an "E" box that follows the merchant's head on screen
-    // ------------------------------------------------------------------
     void OnGUI()
     {
         if (promptObject != null || !ShowPrompt) return;
@@ -176,7 +165,7 @@ public class MerchantNPC : MonoBehaviour
 
         Vector3 world = transform.position + Vector3.up * (promptHeight + BounceOffset());
         Vector3 screen = cam.WorldToScreenPoint(world);
-        if (screen.z <= 0f) return; // behind the camera
+        if (screen.z <= 0f) return;
 
         float size = Screen.height * promptSize;
         Rect box = new Rect(screen.x - size * 0.5f, Screen.height - screen.y - size * 0.5f, size, size);
